@@ -9,6 +9,16 @@
 
 	encode gzip
 
+	# The 3D models and the sky are most of the homepage's download, and Caddy doesn't
+	# compress their file types unless told to. Gzip takes about a fifth off them.
+	@world_files path *.glb *.hdr
+	encode @world_files gzip {
+		match {
+			header Content-Type model/gltf-binary*
+			header Content-Type image/vnd.radiance*
+		}
+	}
+
 	redir /small-business* / permanent
 	redir /smb* / permanent
 

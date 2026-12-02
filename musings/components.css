@@ -562,6 +562,59 @@ a { color: inherit; }
   font-size: 13px;
 }
 
+/* ─── Subscribe (added after the sign-off by /subscribe.js) ─── */
+.subscribe {
+  margin-top: 56px;
+  padding-top: 36px;
+  border-top: 1px solid var(--rule);
+}
+.subscribe__label {
+  display: block;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-bottom: 18px;
+}
+.subscribe__row { display: flex; gap: 12px; }
+.subscribe input[type="email"] {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--ink);
+}
+.subscribe input[type="email"]::placeholder { color: var(--ink-faint); }
+.subscribe input[type="email"]:focus { outline: none; border-bottom-color: var(--accent); }
+.subscribe button {
+  padding: 0 22px;
+  background: var(--accent);
+  border: 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bg);
+  cursor: pointer;
+}
+.subscribe button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.subscribe button:disabled { opacity: 0.6; cursor: default; }
+.subscribe__trap { position: absolute; left: -9999px; }
+.subscribe__status {
+  min-height: 1.5em;
+  margin-top: 14px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.subscribe.is-done .subscribe__row { display: none; }
+.subscribe.is-done .subscribe__status { margin-top: 0; font-size: 16px; color: var(--ink); }
+
 /* ─── Read next ─── */
 .next {
   margin-top: 56px;

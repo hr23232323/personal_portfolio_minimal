@@ -81,3 +81,16 @@ main{width:min(100% - 44px,1280px);margin:0 auto}
 @media(max-width:1050px){.applied{grid-template-columns:1fr}}
 @media(max-width:720px){.press-side{gap:24px}.applied{margin-bottom:80px;padding:38px 22px}.guide{grid-template-columns:96px 1fr;gap:18px;padding:14px}.guide strong{font-size:1.45rem;margin:10px 0 8px}.guide-deck{font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){.guide{transition:none}.guide:hover,.guide:focus-visible{transform:none}}
+.subscribe{max-width:520px;margin-top:44px}
+.subscribe__label{display:block;margin-bottom:14px;color:var(--muted);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase}
+.subscribe__row{display:flex;gap:12px}
+.subscribe input[type=email]{flex:1;min-width:0;padding:12px 0;background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;color:var(--ink);font-family:"Newsreader",Georgia,serif;font-size:1.25rem}
+.subscribe input[type=email]::placeholder{color:var(--muted);opacity:.6}
+.subscribe input[type=email]:focus{outline:none;border-bottom-color:var(--forest)}
+.subscribe button{padding:0 22px;background:var(--forest);border:0;color:var(--paper);font:600 .86rem "Bricolage Grotesque",sans-serif;cursor:pointer}
+.subscribe button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.subscribe button:disabled{opacity:.6;cursor:default}
+.subscribe__trap{position:absolute;left:-9999px}
+.subscribe__status{min-height:1.5em;margin-top:14px;color:var(--muted);font-size:.86rem}
+.subscribe.is-done .subscribe__row{display:none}
+.subscribe.is-done .subscribe__status{margin-top:0;color:var(--ink);font-size:1rem}

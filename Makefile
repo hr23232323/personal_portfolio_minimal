@@ -157,6 +157,6 @@ deploy-contact: set-gcp-project build-contact push-contact
 		--memory 256Mi \
 		--max-instances 2 \
 		--timeout 15 \
-		--set-env-vars "CONTACT_TO_EMAIL=harsh@harshrana.com,CONTACT_FROM_EMAIL=Harsh Rana <contact@mail.harshrana.com>,ALLOWED_ORIGINS=https://harshrana.com|https://www.harshrana.com" \
+		--set-env-vars "CONTACT_TO_EMAIL=harsh@harshrana.com,CONTACT_FROM_EMAIL=Harsh Rana <contact@mail.harshrana.com>,ALLOWED_ORIGINS=https://harshrana.com|https://www.harshrana.com,GCP_PROJECT=$(GCP_PROJECT)" \
 		--set-secrets RESEND_API_KEY=portfolio-resend-api-key:latest
 	@echo "✓ Contact API deployment complete"

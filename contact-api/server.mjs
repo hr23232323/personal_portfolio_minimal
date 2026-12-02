@@ -1,10 +1,13 @@
 import http from 'node:http';
 import https from 'node:https';
+import { createHash } from 'node:crypto';
 
 const port = Number(process.env.PORT || 8080);
 const resendApiKey = process.env.RESEND_API_KEY || '';
 const contactToEmail = process.env.CONTACT_TO_EMAIL || '';
 const contactFromEmail = process.env.CONTACT_FROM_EMAIL || '';
+const gcpProject = process.env.GCP_PROJECT || '';
+const firestoreDatabase = process.env.FIRESTORE_DATABASE || 'portfolio';
 const dryRun = process.env.RESEND_DRY_RUN === 'true';
 const allowedOrigins = new Set(
     (process.env.ALLOWED_ORIGINS || 'https://harshrana.com|https://www.harshrana.com|http://localhost:8080')
@@ -46,10 +49,13 @@ async function readJson(request) {
     return JSON.parse(body || '{}');
 }
 
+// Cloud Run adds the caller's real address to the end of X-Forwarded-For.
+// Anything before it was sent by the caller and can be faked, so only the last entry counts.
 function clientIp(request) {
     return (request.headers['x-forwarded-for'] || request.socket.remoteAddress || 'unknown')
         .toString()
-        .split(',')[0]
+        .split(',')
+        .pop()
         .trim();
 }
 
@@ -70,6 +76,8 @@ function cleanSingleLine(value, maxLength) {
     return String(value || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, maxLength);
 }
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function validateSubmission(payload) {
     const name = cleanSingleLine(payload.name, 100);
     const email = cleanSingleLine(payload.email, 254).toLowerCase();
@@ -79,14 +87,66 @@ function validateSubmission(payload) {
 
     if (companyWebsite) return { trapped: true };
     if (name.length < 2) return { error: 'Please enter your name.' };
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Please enter a valid email.' };
+    if (!emailPattern.test(email)) return { error: 'Please enter a valid email.' };
     if (message.length < 10) return { error: 'Please add a little more detail.' };
     if (!Number.isFinite(startedAt) || Date.now() - startedAt < 1_000) return { trapped: true };
 
     return { name, email, message };
 }
 
-async function sendContactEmail({ name, email, message }) {
+function validateSubscription(payload) {
+    const email = cleanSingleLine(payload.email, 254).toLowerCase();
+    const source = cleanSingleLine(payload.source, 200);
+    const companyWebsite = cleanSingleLine(payload.company_website, 200);
+    const startedAt = Number(payload.started_at);
+
+    if (companyWebsite) return { trapped: true };
+    if (!emailPattern.test(email)) return { error: 'Please enter a valid email.' };
+    if (!Number.isFinite(startedAt) || Date.now() - startedAt < 1_000) return { trapped: true };
+
+    return { email, source };
+}
+
+// Saves the address to Firestore. Returns false when it is already on the list.
+async function saveSubscriber({ email, source }) {
+    if (dryRun) return true;
+    if (!gcpProject) throw new Error('Subscriber store is not configured');
+
+    // Cloud Run hands the service account's token to the running service.
+    const tokenResponse = await fetch(
+        'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+        { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(5_000) },
+    );
+    if (!tokenResponse.ok) throw new Error('Could not get a Google access token');
+    const { access_token: token } = await tokenResponse.json();
+
+    // One document per address, so signing up twice changes nothing.
+    const id = createHash('sha256').update(email).digest('hex');
+    const response = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${gcpProject}/databases/${firestoreDatabase}/documents/subscribers?documentId=${id}`,
+        {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                fields: {
+                    email: { stringValue: email },
+                    source: { stringValue: source },
+                    subscribedAt: { timestampValue: new Date().toISOString() },
+                },
+            }),
+            signal: AbortSignal.timeout(10_000),
+        },
+    );
+
+    if (response.status === 409) return false;
+    if (!response.ok) {
+        console.error('Firestore request failed with status', response.status);
+        throw new Error('Could not save the subscriber');
+    }
+    return true;
+}
+
+async function sendEmail({ subject, text, replyTo, tag }) {
     if (dryRun) return;
     if (!resendApiKey || !contactToEmail || !contactFromEmail) {
         throw new Error('Contact service is not configured');
@@ -95,10 +155,10 @@ async function sendContactEmail({ name, email, message }) {
     const body = JSON.stringify({
         from: contactFromEmail,
         to: [contactToEmail],
-        reply_to: email,
-        subject: `Portfolio note from ${name}`,
-        text: `New portfolio note\n\nName: ${name}\nEmail: ${email}\n\n${message}\n\nSource: harshrana.com`,
-        tags: [{ name: 'source', value: 'portfolio-contact' }],
+        reply_to: replyTo,
+        subject,
+        text,
+        tags: [{ name: 'source', value: tag }],
     });
 
     await new Promise((resolve, reject) => {
@@ -138,7 +198,8 @@ const server = http.createServer(async (request, response) => {
         return sendJson(response, 200, { ok: true });
     }
 
-    if (url.pathname !== '/contact') {
+    const subscribing = url.pathname === '/subscribe';
+    if (url.pathname !== '/contact' && !subscribing) {
         return sendJson(response, 404, { error: 'Not found.' }, origin);
     }
 
@@ -170,17 +231,38 @@ const server = http.createServer(async (request, response) => {
 
     try {
         const payload = await readJson(request);
-        const submission = validateSubmission(payload);
+        const submission = subscribing ? validateSubscription(payload) : validateSubmission(payload);
 
         if (submission.trapped) return sendJson(response, 200, { ok: true }, origin);
         if (submission.error) return sendJson(response, 400, { error: submission.error }, origin);
 
-        await sendContactEmail(submission);
+        if (subscribing) {
+            const isNew = await saveSubscriber(submission);
+            // The reader is on the list either way, so a failed note to Harsh is only logged.
+            if (isNew) {
+                await sendEmail({
+                    subject: `New subscriber: ${submission.email}`,
+                    text: `New subscriber\n\nEmail: ${submission.email}\nSigned up on: ${submission.source || 'unknown page'}`,
+                    replyTo: submission.email,
+                    tag: 'portfolio-subscribe',
+                }).catch(() => console.error('New subscriber note failed'));
+            }
+            return sendJson(response, 200, { ok: true }, origin);
+        }
+
+        const { name, email, message } = submission;
+        await sendEmail({
+            subject: `Portfolio note from ${name}`,
+            text: `New portfolio note\n\nName: ${name}\nEmail: ${email}\n\n${message}\n\nSource: harshrana.com`,
+            replyTo: email,
+            tag: 'portfolio-contact',
+        });
         return sendJson(response, 200, { ok: true }, origin);
     } catch (error) {
         const status = error.statusCode || 500;
-        if (status === 500) console.error('Contact request failed');
-        return sendJson(response, status, { error: 'Unable to send your note.' }, origin);
+        if (status === 500) console.error(subscribing ? 'Subscribe request failed' : 'Contact request failed');
+        const message = subscribing ? 'Unable to subscribe right now.' : 'Unable to send your note.';
+        return sendJson(response, status, { error: message }, origin);
     }
 });
 

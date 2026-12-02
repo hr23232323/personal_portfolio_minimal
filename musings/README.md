@@ -67,8 +67,9 @@ Copy the head of the newest musing and change the text. The parts that matter:
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&amp;family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="components.css?v=6">
+  <link rel="stylesheet" href="components.css?v=7">
   <script src="/musing-back.js?v=4" defer></script>
+  <script type="module" src="/subscribe.js?v=1"></script>
 </head>
 <body>
 <div class="progress"><div class="progress__bar" id="progressBar"></div></div>
@@ -124,6 +125,7 @@ homepage land back on the text version rather than the 3D world.
 | `.threecol` | 3-up type grid for concept enumeration |
 | `.contact-card` | Contact card |
 | `.signoff` + `.next` / `.next__card` | Sign-off and "Keep reading" cards |
+| `.subscribe` | Email sign-up form. Not written in the page: `/subscribe.js` adds it after `.signoff` |
 
 ## Bespoke pieces
 
@@ -161,6 +163,17 @@ A new musing has to be added in four places:
 Also update the "Keep reading" cards on the previous musing if you want it to
 point forward.
 
+## Subscribe form
+
+`/subscribe.js` adds the email form after the `.signoff` on every musing, and
+into `<div data-subscribe>` on the writing page. A new musing gets it by
+keeping the script tag from the head. The copy lives in that one file.
+
+It posts to `/subscribe` on the contact API (`contact-api/server.mjs`), which
+saves the address to the `subscribers` collection in the `portfolio` Firestore
+database and emails Harsh the first time an address appears. Nothing sends
+mail to subscribers yet.
+
 ## Numbering
 
 Each series is numbered on its own: `Musing No. 08`, `Applied AI No. 02`, …
@@ -170,5 +183,5 @@ Set in the `.hero__eyebrow` (and as `data-issue` on a musing's shelf spine).
 
 Pages always revalidate, so HTML changes reach readers on the next visit.
 CSS and JS are cached for a day, so after editing `components.css`,
-`library.css` or `musing-back.js`, bump its `?v=` number everywhere it's
+`library.css`, `musing-back.js` or `subscribe.js`, bump its `?v=` number everywhere it's
 linked (`make deploy` only does this for the 3D world).

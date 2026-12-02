@@ -94,21 +94,52 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900);
 
 // Everything loads behind the title screen.
-const STATUS = [
-    ['hdri', 'Setting the sun'],
-    ['/tex/', 'Mowing the fairway'],
-    ['wine', 'Uncorking the wine'],
-    ['treasure', 'Hiding the treasure'],
-    ['bookshelf', 'Shelving the essays'],
-    ['fire_pit', 'Stacking the firewood'],
-    ['football', 'Finding the football'],
+// The one-liners under the title cycle on their own clock. They are opacity animations,
+// which the browser keeps running even while a heavy step holds up the page.
+const LINES = [
+    'Teeing up',
+    'Setting the sun',
+    'Mowing the fairway',
+    'Raking the bunker',
+    'Filling the pond',
+    'Uncorking the wine',
+    'Hiding the treasure',
+    'Shelving the essays',
+    'Stacking the firewood',
+    'Finding the football',
+    'Dusting off the payphone',
+    'Rolling the green',
+    'Planting the flag',
+    'Waking the fireflies',
+    'Stringing the lights',
 ];
+const LINE_MS = 1500;
+const FADE_MS = calm ? 0 : 260;
+const statusEl = $('load-status');
+statusEl.replaceChildren(...LINES.map((text, i) => {
+    const line = document.createElement('span');
+    line.textContent = text;
+    line.ariaHidden = 'true';
+    const cycle = LINES.length * LINE_MS;
+    line.animate([
+        { opacity: 0, offset: 0 },
+        { opacity: 1, offset: FADE_MS / cycle },
+        { opacity: 1, offset: (LINE_MS - FADE_MS) / cycle },
+        { opacity: 0, offset: LINE_MS / cycle },
+        { opacity: 0, offset: 1 },
+    ], { duration: cycle, delay: i * LINE_MS - FADE_MS, iterations: Infinity, fill: 'backwards' });
+    return line;
+}));
+const lastLine = (text) => {
+    const line = document.createElement('span');
+    line.textContent = text;
+    line.style.opacity = 1;
+    statusEl.replaceChildren(line);
+};
+
 let shown = 0;
 let target = 0;
-const setProgress = (value, status) => {
-    target = Math.max(target, value);
-    if (status) $('load-status').textContent = status;
-};
+const setProgress = (value) => { target = Math.max(target, value); };
 (function ease() {
     shown += (target - shown) * (calm ? 1 : 0.09);
     document.documentElement.style.setProperty('--p', shown.toFixed(4));
@@ -118,9 +149,7 @@ const setProgress = (value, status) => {
 const nextFrame = () => new Promise(requestAnimationFrame);
 
 const manager = new THREE.LoadingManager();
-manager.onProgress = (url, done, total) => {
-    setProgress((done / total) * 0.86, STATUS.find(([key]) => url.includes(key))?.[1]);
-};
+manager.onProgress = (_url, done, total) => setProgress((done / total) * 0.86);
 const texLoader = new THREE.TextureLoader(manager);
 
 function loadTex(name, repeat = 1, parts = ['diff', 'nor', 'rough']) {
@@ -172,7 +201,7 @@ scene.environmentIntensity = 0.36;
 scene.fog = new THREE.FogExp2(0x4a4468, 0.0024);
 
 // The world.
-setProgress(0.88, 'Rolling the green');
+setProgress(0.88);
 await nextFrame();
 const { heightTex, maskTex } = bakeMaps();
 scene.add(makeTerrain({ maskTex, grass: { map: grassTex.map, normal: grassTex.normalMap }, sand: { map: sandTex.map }, gravel: { map: gravelTex.map }, pools: POST_SPOTS }));
@@ -202,7 +231,7 @@ const balls = makeBalls([[-14.2, 8.6], [-17.4, 6.3], [-13.4, 5.9], [-18.5, 10.8]
 });
 scene.add(balls);
 
-setProgress(0.94, 'Stringing the lights');
+setProgress(0.94);
 await nextFrame();
 
 // Light. The sun has just gone down behind the shack, so everything warm comes from the shack.
@@ -539,9 +568,18 @@ setupExhibits(terrainHeight);
 const beacons = makeBeacons(EXHIBITS, calm);
 scene.add(beacons);
 
-// Static world, so the big shadow maps only need to render once.
-renderer.compile(scene, camera);
+// Shaders compile in the background here. Left to the first frame, they compile one at
+// a time and freeze the page for about ten seconds on a first visit.
+// The world is drawn into the post-processing pipeline, not straight to the screen, and
+// that uses a different variant of every shader, so compile against a target like it.
 updateTitle(0);
+const warmup = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+renderer.setRenderTarget(warmup);
+await renderer.compileAsync(scene, camera);
+renderer.setRenderTarget(null);
+warmup.dispose();
+
+// Static world, so the big shadow maps only need to render once.
 sun.shadow.autoUpdate = false;
 sun.shadow.needsUpdate = true;
 if (high) {
@@ -551,7 +589,8 @@ if (high) {
 
 // Hold the reveal until the world has drawn a frame and the ball has reached the cup.
 async function finishLoading() {
-    setProgress(1, 'Lighting the fire');
+    setProgress(1);
+    lastLine('Lighting the fire');
     while (shown < 0.995) await nextFrame();
     await nextFrame();
     document.body.classList.add('sunk');

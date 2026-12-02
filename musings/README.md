@@ -13,6 +13,9 @@ Both series use the same page skeleton and folder. Applied AI pieces are
 written, not templated: structure follows the draft.
 
 Each musing is its own hand-authored HTML page. No build step, no template.
+The file is `musings/<slug>.html` but its address is `/musings/<slug>`, with no
+`.html`: the Caddyfile serves one as the other and redirects the old `.html`
+addresses. Write every link, canonical tag and sitemap entry without `.html`.
 Shared look lives in `components.css` + `components.js`; each page picks the
 components it needs and adds bespoke pieces inline.
 
@@ -45,13 +48,13 @@ Copy the head of the newest musing and change the text. The parts that matter:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>… | Harsh Rana</title>
   <meta name="description" content="…">
-  <link rel="canonical" href="https://harshrana.com/musings/<slug>.html">
+  <link rel="canonical" href="https://harshrana.com/musings/<slug>">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
   <meta property="og:type" content="article">
   <meta property="og:title" content="…">
   <meta property="og:description" content="…">
-  <meta property="og:url" content="https://harshrana.com/musings/<slug>.html">
+  <meta property="og:url" content="https://harshrana.com/musings/<slug>">
   <meta property="og:image" content="https://harshrana.com/img/<slug>-social.png">
   <meta property="og:site_name" content="Harsh Rana">
   <meta property="article:author" content="Harsh Rana">

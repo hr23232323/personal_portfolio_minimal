@@ -28,8 +28,17 @@
 	header /img/* Cache-Control "public, max-age=604800"
 	header /world/assets/* Cache-Control "public, max-age=2592000"
 
+	# Pages have clean addresses: /musings/tax-paperwork serves musings/tax-paperwork.html.
+	# The old .html addresses redirect, so links already shared keep working.
+	@index_file path_regexp index_file ^(.*/)index\.html$
+	redir @index_file {re.index_file.1}{?query} permanent
+	@html_file path_regexp html_file ^(.+)\.html$
+	redir @html_file {re.html_file.1}{?query} permanent
+	try_files {path} {path}.html
+
 	# Pages always check for a new version, so a deploy reaches returning visitors.
-	@pages path / */ *.html
+	# A page is any address without a file extension.
+	@pages not path *.*
 	header @pages Cache-Control "no-cache"
 
 	header X-Content-Type-Options "nosniff"

@@ -35,6 +35,8 @@ Ask Harsh only for what you can't work out:
 - If the piece calls for a chart or interactive bit, build it inline in that
   page using the color tokens. Keep it simple.
 - Point the "Keep reading" cards at the two previous musings.
+- Links to musings have no `.html` (`/musings/<slug>`), and neither do the
+  canonical tag, `og:url`, the JSON-LD `@id` or the sitemap entry.
 
 ## 3. List it in all four places
 
@@ -45,7 +47,9 @@ in the README. Also point the previous musing's "Keep reading" at the new one.
 ## 4. Check it
 
 Serve the repo root (`python3 -m http.server` from the repo) and look at the
-new page at desktop and phone width (390px):
+new page at desktop and phone width (390px). That server doesn't know the
+clean addresses, so open the page as `/musings/<slug>.html` there; links
+between pages only work under Caddy (`make up`, port 8080).
 - The title and deck read clearly over the cover on both.
 - No horizontal scroll on the phone, and bespoke pieces fit.
 - The new post shows up on the writing shelf, on the 3D bookshelf card and in
